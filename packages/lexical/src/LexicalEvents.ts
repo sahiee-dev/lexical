@@ -76,6 +76,7 @@ import {
   REDO_COMMAND,
   REMOVE_TEXT_COMMAND,
   type SiblingCaret,
+  SKIP_SCROLL_INTO_VIEW_TAG,
   SKIP_SELECTION_FOCUS_TAG,
   UNDO_COMMAND,
 } from '.';
@@ -116,8 +117,10 @@ import {
   $internalCreateRangeSelection,
   $internalRefreshSelectionFormatAndStyle,
   $internalResolveSelectionPoint,
+  $isDOMSelectionAcrossSlotFrames,
   $isSameFrame,
   $prepareCompositionTarget,
+  $updateDOMSelection,
   mergePendingCompositionFormat,
   type RangeSelection,
 } from './LexicalSelection';
@@ -451,6 +454,34 @@ function onSelectionChange(
 
         selection.format = hasTextNodes ? combinedFormat : 0;
       }
+    }
+
+    // A read-only editor leaves the browser's selection to the browser, but a
+    // selection across a slot boundary was clamped into one frame above, so a
+    // copy would hold less than what is shown selected. Show the clamped one.
+    // It must not take focus or scroll, as the user is only selecting.
+    if (
+      !editor._editable &&
+      editor._slotsUsed &&
+      editor._rootElement !== null &&
+      $isRangeSelection(selection) &&
+      selection.dirty &&
+      $isDOMSelectionAcrossSlotFrames(
+        editor,
+        anchorDOM,
+        anchorOffset,
+        focusDOM,
+        focusOffset,
+      )
+    ) {
+      $updateDOMSelection(
+        editor.getEditorState()._selection,
+        selection,
+        editor,
+        domSelection,
+        new Set([SKIP_SCROLL_INTO_VIEW_TAG, SKIP_SELECTION_FOCUS_TAG]),
+        editor._rootElement,
+      );
     }
 
     // Not again when the adjustment notified it.

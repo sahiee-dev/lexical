@@ -3501,6 +3501,45 @@ export function $isSameFrame(
   return a === null ? b === null : a.is(b);
 }
 
+/**
+ * Whether the ends of a DOM selection are in different slot frames. The
+ * selection that {@link $internalCreateRangeSelection} reads from it is
+ * clamped into the anchor's frame, so what the editor copies is less than
+ * what the browser shows selected. An editable editor keeps the two apart
+ * because each slot is an editing host of its own; a read-only one has no
+ * such hosts.
+ *
+ * @internal
+ */
+export function $isDOMSelectionAcrossSlotFrames(
+  editor: LexicalEditor,
+  anchorDOM: null | Node,
+  anchorOffset: number,
+  focusDOM: null | Node,
+  focusOffset: number,
+): boolean {
+  if (anchorDOM === null || focusDOM === null) {
+    return false;
+  }
+  const anchor = $internalResolveSelectionPoint(
+    anchorDOM,
+    anchorOffset,
+    null,
+    editor,
+  );
+  const focus = $internalResolveSelectionPoint(
+    focusDOM,
+    focusOffset,
+    null,
+    editor,
+  );
+  return (
+    anchor !== null &&
+    focus !== null &&
+    !$isSameFrame($getPointSlotFrame(anchor[0]), $getPointSlotFrame(focus[0]))
+  );
+}
+
 // Sets point to the start or end of frame.
 function $setPointToFrameEdge(
   point: PointType,
